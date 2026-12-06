@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ВышBuild</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f5f8; color: #17233a; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 860px; margin: auto; padding: 32px 16px; }
+h1 { margin: 0 0 16px; }
+h2 { margin: 0 0 16px; font-size: 1.25rem; }
+section { padding: 20px; margin-bottom: 16px; background: white; border: 1px solid #d5deea; border-radius: 12px; }
+form { display: grid; gap: 12px; }
+label { display: grid; gap: 4px; }
+input, button { font: inherit; padding: 8px 10px; border-radius: 6px; }
+input { width: 100%; border: 1px solid #8290a4; }
+button { justify-self: start; color: white; background: #174e97; border: 0; cursor: pointer; }
+button:disabled { opacity: .7; cursor: wait; }
+article { border-top: 1px solid #d5deea; padding-top: 12px; margin-top: 12px; overflow-wrap: anywhere; }
+article p { margin: 4px 0; }
+.ok { color: #126333; }
+.fail, .error { color: #a01828; }
+.status { overflow-wrap: anywhere; }
+@media (min-width: 700px) {
+  #upload { grid-template-columns: 1fr 1fr; }
+  #upload label:last-of-type { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>ВышBuild</h1>
+<section>
+  <h2>Сдать работу</h2>
+  <form id="upload">
+    <label>Имя студента <input name="student" required></label>
+    <label>Идентификатор задания <input name="assignment" required></label>
+    <label>Файл <input name="file" type="file" required></label>
+    <button>Загрузить и проверить</button>
+  </form>
+  <p id="upload-status" class="status" role="status" hidden></p>
+  <div id="result"></div>
+</section>
+<section>
+  <h2>Отчёты по заданию</h2>
+  <form id="lookup">
+    <label>Идентификатор задания <input name="assignment" required></label>
+    <button>Показать отчёты</button>
+  </form>
+  <p id="lookup-status" class="status" role="status" hidden></p>
+  <div id="reports"></div>
+</section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+
+function add(parent, tag, text, className = '') {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = className;
+  parent.append(element);
+}
+
+function showReport(parent, report) {
+  const card = document.createElement('article');
+  add(card, 'strong', report.success ? 'Проверка пройдена' : 'Проверка не пройдена', report.success ? 'ok' : 'fail');
+  add(card, 'p', report.student + ' · ' + report.filename);
+  add(card, 'p', 'Сдача: ' + report.submission_id);
+  const details = document.createElement('ul');
+  for (const detail of report.details) add(details, 'li', detail);
+  card.append(details);
+  parent.append(card);
+}
+
+async function request(path, options) {
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error('Не удалось подключиться к ВышBuild. Попробуйте ещё раз.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = response.status === 503 ? 'Один из сервисов временно недоступен. ' : '';
+    const saved = data?.submission_id ? ' ID сохранённой сдачи: ' + data.submission_id : '';
+    throw new Error(message + (data?.error || 'Ошибка HTTP ' + response.status) + saved);
+  }
+  if (!data) throw new Error('Сервис вернул некорректный ответ.');
+  return data;
+}
+
+function handle(formId, statusId, outputId, action) {
+  byId(formId).addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector('button');
+    const status = byId(statusId);
+    const output = byId(outputId);
+    output.replaceChildren();
+    button.disabled = true;
+    status.hidden = false;
+    status.classList.remove('error');
+    status.textContent = 'Загрузка…';
+    try {
+      await action(values, output);
+      status.hidden = true;
+    } catch (error) {
+      status.classList.add('error');
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+handle('upload', 'upload-status', 'result', async (values, output) => {
+  const {report} = await request('/submissions', {method: 'POST', body: values});
+  showReport(output, report);
+});
+
+handle('lookup', 'lookup-status', 'reports', async (values, output) => {
+  const assignment = values.get('assignment').trim();
+  if (!assignment) throw new Error('Введите идентификатор задания.');
+  const reports = await request('/assignments/' + encodeURIComponent(assignment) + '/reports');
+  const passed = reports.filter(report => report.success).length;
+  add(output, 'p', 'Успешных: ' + passed + ' · Неуспешных: ' + (reports.length - passed));
+  if (reports.length === 0) add(output, 'p', 'По этому заданию пока нет отчётов.');
+  for (const report of reports) showReport(output, report);
+});
+</script>
+</body>
+</html>

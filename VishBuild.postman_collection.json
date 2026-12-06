@@ -1,0 +1,289 @@
+{
+  "info": {
+    "name": "ВышBuild",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "assignment",
+      "value": "demo"
+    },
+    {
+      "key": "submission_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Корректная работа",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "student",
+              "value": "Иван",
+              "type": "text"
+            },
+            {
+              "key": "assignment",
+              "value": "{{assignment}}",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "src": "testdata/main.go",
+              "type": "file"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Результат анализа\", () => pm.expect(pm.response.json().report.success).to.eql(true));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"submission_id\", pm.response.json().submission.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Работа без main",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "student",
+              "value": "Иван",
+              "type": "text"
+            },
+            {
+              "key": "assignment",
+              "value": "{{assignment}}",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "src": "testdata/no-main.go",
+              "type": "file"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Результат анализа\", () => pm.expect(pm.response.json().report.success).to.eql(false));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"submission_id\", pm.response.json().submission.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Синтаксическая ошибка",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "student",
+              "value": "Иван",
+              "type": "text"
+            },
+            {
+              "key": "assignment",
+              "value": "{{assignment}}",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "src": "testdata/syntax-error.go",
+              "type": "file"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Результат анализа\", () => pm.expect(pm.response.json().report.success).to.eql(false));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"submission_id\", pm.response.json().submission.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Пустой файл",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "student",
+              "value": "Иван",
+              "type": "text"
+            },
+            {
+              "key": "assignment",
+              "value": "{{assignment}}",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "src": "testdata/empty.go",
+              "type": "file"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Результат анализа\", () => pm.expect(pm.response.json().report.success).to.eql(false));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"submission_id\", pm.response.json().submission.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Отчёт сдачи",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/submissions/{{submission_id}}/report"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"ID сдачи\", () => pm.expect(pm.response.json().submission_id).to.eql(pm.collectionVariables.get(\"submission_id\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Отчёты задания",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/assignments/{{assignment}}/reports"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Список отчётов\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Несуществующий отчёт",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/submissions/00000000000000000000000000000000/report"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Некорректная форма без файла",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "student",
+              "value": "Иван",
+              "type": "text"
+            },
+            {
+              "key": "assignment",
+              "value": "{{assignment}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Веб-интерфейс",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

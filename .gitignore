@@ -1,0 +1,9 @@
+/data/
+/bin/
+/store/store
+/analyze/analyze
+/gateway/gateway
+*.exe
+.idea/
+.vscode/
+.DS_Store
